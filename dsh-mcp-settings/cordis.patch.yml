@@ -1,0 +1,89 @@
+# MCP Settings bundle.
+#
+# The first row owns the management surface. The eight rows below are the
+# managed slots: each is a real `@deepseek-ai/dsh-mcp-client` entry, disabled
+# until the Settings page or an agent tool configures and enables it. Disabled
+# rows start no process and register no tools.
+- insert:
+    - id: mcp-settings
+      name: '@local/dsh-mcp-settings'
+
+    - id: mcp-server-1
+      name: '@deepseek-ai/dsh-mcp-client'
+      disabled: true
+      config:
+        serverName: mcp-slot-1
+        transport: stdio
+        command: cmd.exe
+        args: ['/c', 'exit']
+        reconnect: { enabled: false }
+
+    - id: mcp-server-2
+      name: '@deepseek-ai/dsh-mcp-client'
+      disabled: true
+      config:
+        serverName: mcp-slot-2
+        transport: stdio
+        command: cmd.exe
+        args: ['/c', 'exit']
+        reconnect: { enabled: false }
+
+    - id: mcp-server-3
+      name: '@deepseek-ai/dsh-mcp-client'
+      disabled: true
+      config:
+        serverName: mcp-slot-3
+        transport: stdio
+        command: cmd.exe
+        args: ['/c', 'exit']
+        reconnect: { enabled: false }
+
+    - id: mcp-server-4
+      name: '@deepseek-ai/dsh-mcp-client'
+      disabled: true
+      config:
+        serverName: mcp-slot-4
+        transport: stdio
+        command: cmd.exe
+        args: ['/c', 'exit']
+        reconnect: { enabled: false }
+
+    - id: mcp-server-5
+      name: '@deepseek-ai/dsh-mcp-client'
+      disabled: true
+      config:
+        serverName: mcp-slot-5
+        transport: stdio
+        command: cmd.exe
+        args: ['/c', 'exit']
+        reconnect: { enabled: false }
+
+    - id: mcp-server-6
+      name: '@deepseek-ai/dsh-mcp-client'
+      disabled: true
+      config:
+        serverName: mcp-slot-6
+        transport: stdio
+        command: cmd.exe
+        args: ['/c', 'exit']
+        reconnect: { enabled: false }
+
+    - id: mcp-server-7
+      name: '@deepseek-ai/dsh-mcp-client'
+      disabled: true
+      config:
+        serverName: mcp-slot-7
+        transport: stdio
+        command: cmd.exe
+        args: ['/c', 'exit']
+        reconnect: { enabled: false }
+
+    - id: mcp-server-8
+      name: '@deepseek-ai/dsh-mcp-client'
+      disabled: true
+      config:
+        serverName: mcp-slot-8
+        transport: stdio
+        command: cmd.exe
+        args: ['/c', 'exit']
+        reconnect: { enabled: false }

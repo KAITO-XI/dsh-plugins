@@ -1,0 +1,8 @@
+# dsh-git bundle.
+#
+# One row: the host plugin that registers the agent-facing git tools
+# (git_status / git_diff / git_commit / …). No client half and no background
+# process: the row activates with the tool registry and registers 21 tools.
+- insert:
+    - id: git
+      name: '@local/dsh-git'

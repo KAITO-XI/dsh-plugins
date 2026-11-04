@@ -1,0 +1,8 @@
+# WSL Workspaces bundle: one Host tool plus one browser action.
+# `defaultDistro` lets the agent pass a bare Linux path without repeating the
+# distribution name; edit it when the machine's main distribution changes.
+- insert:
+    - id: wsl-workspaces
+      name: '@local/dsh-wsl-workspaces'
+      config:
+        defaultDistro: Ubuntu-22.04

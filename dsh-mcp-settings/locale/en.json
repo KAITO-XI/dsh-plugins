@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "MCP Servers",
+    "description": "Manage MCP servers from Settings; connected tools reach the model as mcp__<name>__<tool>."
+  }
+}

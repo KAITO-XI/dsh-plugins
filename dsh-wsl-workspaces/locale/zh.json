@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "WSL 项目",
+    "description": "把 WSL 项目添加为 DSH 工作区，并在会话工作路径打开 WSL 或 Windows 终端。"
+  }
+}

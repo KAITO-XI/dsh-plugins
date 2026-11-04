@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Git Tools",
+    "description": "Agent-facing git tools (status, diff, log, stage, commit, branch, stash, merge, sync) registered as native model tools."
+  }
+}

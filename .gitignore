@@ -1,0 +1,11 @@
+# 安装脚本产生的本机 profile 快照（含内网地址，不该离开本机）
+dsh-git/install/backups/
+
+# Node 生态
+node_modules/
+pnpm-debug.log*
+
+# 编辑器与系统
+.DS_Store
+Thumbs.db
+*.swp

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Git 工具",
+    "description": "给模型使用的 git 工具集（status / diff / log / stage / commit / branch / stash / merge / sync），注册为原生工具。"
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "WSL Projects",
+    "description": "Add a WSL project as a DSH workspace and open a WSL or Windows terminal at a session's working path."
+  }
+}

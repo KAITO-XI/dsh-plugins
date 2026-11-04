@@ -1,0 +1,27 @@
+{
+  "name": "@local/dsh-git",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Agent-facing git tools for DeepSeek Harness: status/diff/log/show/stage/commit/branch/stash/merge/sync, as native tools and as an MCP stdio server.",
+  "exports": {
+    ".": "./index.js",
+    "./mcp": "./mcp-server.mjs"
+  },
+  "files": [
+    "index.js",
+    "mcp-server.mjs",
+    "lib/git.mjs",
+    "lib/tools-read.mjs",
+    "lib/tools-write.mjs",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "README.md"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}
