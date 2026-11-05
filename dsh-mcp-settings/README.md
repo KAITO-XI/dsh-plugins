@@ -1,7 +1,9 @@
 # MCP Settings
 
-Adds **Settings → MCP 服务器**: a management page for the shipped
-`@deepseek-ai/dsh-mcp-client` bridge, plus matching agent tools.
+Adds **Settings → MCP 服务器** and **Settings → 会话权限**: a management page
+for the shipped `@deepseek-ai/dsh-mcp-client` bridge, a one-switch permission
+page over the shipped `@deepseek-ai/dsh-permission-presets` service, plus
+matching agent tools.
 
 ## Why
 
@@ -36,6 +38,28 @@ Slots are the eight `mcp-server-1` … `mcp-server-8` rows inserted by this
 bundle's `cordis.patch.yml`. They are ordinary `@deepseek-ai/dsh-mcp-client`
 entries, so the same servers are also reachable from a hand-written patch.
 
+## Session permissions (会话权限)
+
+Open **Settings → 会话权限** to set the default permission preset for future
+sessions in one switch, optionally applying it to every live session at the
+same time:
+
+- The preset list comes from the harness `permissionPresets` catalog
+  (default: `workspace-write` and `danger-full-access`; other presets a
+  profile configures appear too).
+- **同时应用到当前运行中的会话** switches every live agent session to the
+  selected preset in the same click, through the canonical permission events.
+- Selecting `danger-full-access` shows a red warning and switches the apply
+  button to a two-step confirm, mirroring the harness's own full-access
+  confirmation.
+- The default write goes through the harness settings service
+  (`mutate("permission", …)` over the volatile `defaultPreset` field), so it
+  lands in the profile patch exactly like the built-in settings form.
+- **Stored (closed) sessions are never rewritten.** They keep their recorded
+  permission when reopened; the page shows their count so the boundary is
+  visible. Switch them individually inside each session (the native preset
+  picker or the `/permission` command).
+
 ## Agent tools
 
 `mcp_server_list`, `mcp_server_save`, `mcp_server_toggle`,
@@ -43,6 +67,11 @@ entries, so the same servers are also reachable from a hand-written patch.
 masks environment and header values; the Settings page shows them for editing.
 `mcp_server_test` accepts either a `slot` or an unsaved `config` and is
 non-mutating.
+
+`session_permissions_state` reads the permission switch state (catalog,
+default, live sessions, stored count). `session_permissions_apply` sets the
+default preset and optionally switches every live session; applying
+`danger-full-access` requires `confirm: true`.
 
 ## Route
 
@@ -52,12 +81,17 @@ behind the same browser-authentication fence as the rest of the GUI. The `test`
 action accepts a `slot` or a `config` and returns
 `{ "ok": true, "result": { "ok": …, "tools": …, "phase": …, "message": … }, … }`.
 
+`POST /session-permissions` with `{ "action": "state" }` or
+`{ "action": "apply", "preset": "workspace-write", "applyToLive": true }`
+returns `{ "ok": true, "catalog": …, "live": …, "storedCount": … }` and for
+`apply` additionally a `result` summary.
+
 ## Files
 
 | File | Purpose |
 | --- | --- |
-| `index.js` | Host: slot management over `configEditor` + `pluginManager`, agent tools, `/mcp-settings` route. |
-| `client.js` | Browser: the Settings section page. |
+| `index.js` | Host: slot management over `configEditor` + `pluginManager`, the session-permission switch over the `settings` + `permissionPresets` services, agent tools, `/mcp-settings` and `/session-permissions` routes. |
+| `client.js` | Browser: the two Settings section pages. |
 | `cordis.patch.yml` | Inserts the management plugin and the eight MCP client slots. |
 | `locale/*.json` | Plugin Manager display metadata. |
 | `icon.svg` | Plugin artwork. |

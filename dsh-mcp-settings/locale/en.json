@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "MCP Servers",
-    "description": "Manage MCP servers from Settings; connected tools reach the model as mcp__<name>__<tool>."
+    "description": "Manage MCP servers from Settings; connected tools reach the model as mcp__<name>__<tool>. Also adds the Session permissions page: one switch for the default preset of future sessions and bulk switching of live sessions."
   }
 }

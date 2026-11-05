@@ -8,7 +8,7 @@ DeepSeek Harness（下称 DSH）是运行在 Windows 上的桌面 AI agent 工�
 
 | 插件 | 一句话 | 给谁用 |
 |---|---|---|
-| [dsh-mcp-settings](dsh-mcp-settings/README.md) | 给 MCP 服务器一个设置页：8 个托管槽位（编号 mcp-server-1 到 8 的固定配置行），可添加、启停、删除、测试连接 | 人（设置界面）+ agent（5 个管理工具） |
+| [dsh-mcp-settings](dsh-mcp-settings/README.md) | 给 MCP 服务器一个设置页：8 个托管槽位，可添加、启停、删除、测试连接；另加「会话权限」开关：一键设置新会话默认权限预设并可同时切换全部运行中会话（danger-full-access 带警告与二次确认） | 人（设置界面）+ agent（7 个管理工具） |
 | [dsh-wsl-workspaces](dsh-wsl-workspaces/README.md) | 把 WSL 里的项目目录注册成 DSH 工作区，并在会话处一键打开匹配的终端 | 人 + agent（1 个注册工具） |
 | [dsh-git](dsh-git/README.md) | 21 个 git 工具：9 个只读、12 个写仓库与访问远端，破坏性操作需显式确认 | agent（DSH 插件或 MCP 两种接入） |
 

@@ -1,6 +1,7 @@
 /**
  * Host half of the MCP Settings bundle: a small management surface over the
- * shipped `@deepseek-ai/dsh-mcp-client` plugin.
+ * shipped `@deepseek-ai/dsh-mcp-client` plugin, plus a session-permission
+ * switch over the shipped `@deepseek-ai/dsh-permission-presets` service.
  *
  * The profile ships eight disabled MCP client rows (`mcp-server-1` … `mcp-server-8`).
  * Each row is a real Loader entry, so enabling one connects its server and
@@ -11,6 +12,17 @@
  * - `mcp_server_list` / `mcp_server_save` / `mcp_server_toggle` /
  *   `mcp_server_remove` — agent tools over the same functions.
  *
+ * On top of that it exposes a one-switch permission surface:
+ *
+ * - `POST /session-permissions` — the browser route used by the Settings page.
+ * - `session_permissions_state` / `session_permissions_apply` — agent tools.
+ * - The default preset for future sessions is persisted through the harness
+ *   `settings` service (`mutate("permission", …)` over the volatile
+ *   `defaultPreset` field); live sessions are switched through the
+ *   `permissionPresets` service, which appends the canonical permission
+ *   events. Stored (closed) sessions keep their recorded permission when
+ *   reopened; they are reported, not rewritten.
+ *
  * Persistence is owned by the harness itself: `configEditor.edit()` writes the
  * config override into the profile patch and reloads the entry, and
  * `pluginManager.setPluginEnabled()` writes the `disabled` override. Nothing
@@ -19,6 +31,9 @@
  * @module @local/dsh-mcp-settings
  */
 import { setTimeout as delay } from 'node:timers/promises'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
+import { readdir } from 'node:fs/promises'
 
 /** Cordis plugin identity. */
 export const name = 'mcp-settings'
@@ -28,6 +43,15 @@ export const inject = ['tools', 'configEditor', 'pluginManager']
 
 /** Browser route owned by this plugin. */
 export const ROUTE = '/mcp-settings'
+
+/** Browser route for the session-permission switch. */
+export const PERMISSION_ROUTE = '/session-permissions'
+
+/** Loader entry id of the shipped permission-presets row (the settings ns). */
+const PERMISSION_NS = 'permission'
+
+/** Stored session log file names, e.g. `session.v4.jsonl.zstd`. */
+const SESSION_LOG = /^session\.v\d+\.jsonl\.zstd$/
 
 /** Shipped MCP client module each slot row points at. */
 const MODULE = '@deepseek-ai/dsh-mcp-client'
@@ -480,6 +504,169 @@ async function remove(ctx, slot) {
   return stateOf(ctx, false)
 }
 
+/**
+ * The live `permissionPresets` service, or a thrown explanation.
+ * @param {object} ctx Host context.
+ * @returns {object} PermissionPresetService.
+ */
+function presetsOf(ctx) {
+  const presets = ctx.get('permissionPresets')
+  if (presets === undefined) throw new Error('the permission-presets service is not composed in this profile')
+  return presets
+}
+
+/**
+ * Distinct live sessions with their effective preset.
+ * @param {object} ctx Host context.
+ * @param {object} presets PermissionPresetService.
+ * @returns {{sessionId: string, preset: string}[]} Live sessions in agent order.
+ */
+function liveSessionsOf(ctx, presets) {
+  const seen = new Set()
+  const out = []
+  for (const agent of ctx.get('agents')?.list() ?? []) {
+    const session = agent.session
+    if (session === undefined || seen.has(session.id)) continue
+    seen.add(session.id)
+    let preset = 'unknown'
+    try {
+      preset = presets.current(session)
+    } catch { /* projection not ready for this session */ }
+    out.push({ sessionId: session.id, preset })
+  }
+  return out
+}
+
+/**
+ * Best-effort count of stored session logs under the DSH home. Display only:
+ * closed sessions keep their recorded permission when reopened.
+ * @returns {Promise<number|null>} Stored log count, or null when the directory cannot be read.
+ */
+async function countStoredSessions() {
+  try {
+    const root = join(process.env.DSH_HOME ?? join(homedir(), '.dsh'), 'sessions')
+    const entries = await readdir(root, { recursive: true, withFileTypes: true })
+    return entries.filter((entry) => entry.isFile() && SESSION_LOG.test(entry.name)).length
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Complete permission-switch state: preset catalog, live sessions, stored count.
+ * @param {object} ctx Host context.
+ * @returns {Promise<object>} State for the route or a tool.
+ */
+async function permissionStateOf(ctx) {
+  const presets = presetsOf(ctx)
+  const catalog = presets.catalog()
+  const storedCount = await countStoredSessions()
+  return {
+    catalog: {
+      options: catalog.options,
+      defaultOptions: catalog.defaultOptions,
+      defaultPreset: catalog.defaultPreset,
+    },
+    live: liveSessionsOf(ctx, presets),
+    ...(storedCount === null ? {} : { storedCount }),
+  }
+}
+
+/**
+ * Apply one preset as the default for future sessions and, when requested, to
+ * every live session. The default write goes through the harness settings
+ * service (volatile `defaultPreset` on the `permission` entry); live sessions
+ * are switched through `permissionPresets.set()`, which appends the canonical
+ * permission events. Stored sessions are never rewritten.
+ * @param {object} ctx Host context.
+ * @param {{preset?: unknown, applyToLive?: unknown}} request Submitted payload.
+ * @returns {Promise<object>} Outcome summary.
+ */
+async function applyPermissions(ctx, request) {
+  const presets = presetsOf(ctx)
+  const preset = typeof request.preset === 'string' ? request.preset.trim() : ''
+  const catalog = presets.catalog()
+  const eligible = catalog.defaultOptions.map((option) => option.value)
+  if (!eligible.includes(preset)) {
+    throw new Error(`preset must be one of the default-eligible presets: ${eligible.join(', ')}`)
+  }
+  presets.resolve(preset)
+  const settings = ctx.get('settings')
+  if (settings === undefined) throw new Error('the settings service is not composed in this profile')
+  await settings.mutate(PERMISSION_NS, [{ op: 'set', path: ['defaultPreset'], value: preset }])
+  const switched = []
+  if (request.applyToLive === true) {
+    const seen = new Set()
+    for (const agent of ctx.get('agents')?.list() ?? []) {
+      const session = agent.session
+      if (session === undefined || seen.has(session.id)) continue
+      seen.add(session.id)
+      presets.set(session, preset)
+      switched.push({ sessionId: session.id, preset })
+    }
+  }
+  const storedCount = await countStoredSessions()
+  return {
+    defaultPreset: presets.catalog().defaultPreset,
+    switched,
+    ...(storedCount === null ? {} : { storedCount }),
+    storedNote: 'stored sessions keep their recorded permission when reopened',
+  }
+}
+
+/**
+ * Answer one session-permission request.
+ * @param {object} ctx Context with `connection`.
+ * @param {import('node:http').IncomingMessage} req Request.
+ * @param {import('node:http').ServerResponse} res Response.
+ */
+async function handlePermission(ctx, req, res) {
+  const connection = ctx.get('connection')
+  const rejection = connection === undefined ? 503 : connection.requestRejection(req)
+  if (rejection !== undefined) {
+    res.statusCode = rejection
+    res.end()
+    return
+  }
+  if (req.method !== 'POST') {
+    res.statusCode = 405
+    res.setHeader('allow', 'POST')
+    res.end()
+    return
+  }
+  if (!/^application\/json\b/i.test(String(req.headers['content-type'] ?? ''))) {
+    sendJson(res, 415, { ok: false, error: 'content-type must be application/json' })
+    return
+  }
+  const body = await readBoundedBody(req, 131072)
+  if (body === null) {
+    sendJson(res, 413, { ok: false, error: 'request body is too large' })
+    return
+  }
+  let request
+  try {
+    request = JSON.parse(body)
+  } catch {
+    sendJson(res, 400, { ok: false, error: 'request body is not valid JSON' })
+    return
+  }
+  const action = request !== null && typeof request === 'object' ? request.action : undefined
+  try {
+    if (action === 'state') {
+      sendJson(res, 200, { ok: true, ...(await permissionStateOf(ctx)) })
+      return
+    }
+    if (action === 'apply') {
+      const result = await applyPermissions(ctx, request)
+      sendJson(res, 200, { ok: true, result, ...(await permissionStateOf(ctx)) })
+      return
+    }
+    throw new Error('unknown action')
+  } catch (error) {
+    sendJson(res, 400, { ok: false, error: error instanceof Error ? error.message : String(error) })
+  }
+}
+
 /** Send one JSON response without caching. */
 function sendJson(res, status, payload) {
   res.statusCode = status
@@ -726,6 +913,7 @@ export function apply(ctx) {
     execute: (args) => enqueue(() => testConnection(ctx, args.slot !== undefined ? { slot: Number(args.slot) } : { config: args.config })),
     presentCall: (args) => ({ card: 'generic', title: args.slot !== undefined ? `Test MCP slot ${args.slot}` : 'Test MCP config', kind: 'read' }),
   })
+  registerPermissionSurface(ctx)
   ctx.inject(['webServer', 'connection'], (webCtx) => {
     webCtx.effect(
       () => webCtx.webServer.register({
@@ -735,5 +923,120 @@ export function apply(ctx) {
       }),
       'mcp-settings: management route',
     )
+  })
+  ctx.inject(['webServer', 'connection'], (webCtx) => {
+    webCtx.effect(
+      () => webCtx.webServer.register({
+        kind: 'exact',
+        path: PERMISSION_ROUTE,
+        handler: (req, res) => handlePermission(webCtx, req, res),
+      }),
+      'mcp-settings: session-permission route',
+    )
+  })
+}
+
+/** Structured permission state used by the agent tools. */
+const PERMISSION_STATE_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    catalog: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        options: { type: 'array', items: { type: 'object', additionalProperties: true } },
+        defaultOptions: { type: 'array', items: { type: 'object', additionalProperties: true } },
+        defaultPreset: { type: 'string' },
+      },
+      required: ['options', 'defaultOptions', 'defaultPreset'],
+    },
+    live: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        properties: { sessionId: { type: 'string' }, preset: { type: 'string' } },
+        required: ['sessionId', 'preset'],
+      },
+    },
+    storedCount: { type: 'number', description: 'Stored session log count; omitted when the sessions directory cannot be read.' },
+  },
+  required: ['catalog', 'live'],
+}
+
+/** One permission-apply outcome. */
+const PERMISSION_RESULT_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    defaultPreset: { type: 'string' },
+    switched: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        properties: { sessionId: { type: 'string' }, preset: { type: 'string' } },
+        required: ['sessionId', 'preset'],
+      },
+    },
+    storedCount: { type: 'number', description: 'Stored session log count; omitted when the sessions directory cannot be read.' },
+    storedNote: { type: 'string' },
+  },
+  required: ['defaultPreset', 'switched', 'storedNote'],
+}
+
+/**
+ * Register the two session-permission agent tools.
+ * @param {object} ctx Host context.
+ */
+function registerPermissionSurface(ctx) {
+  ctx.tools.register({
+    name: 'session_permissions_state',
+    description: 'Read the session-permission switch state: the preset catalog (options and default-eligible presets), the effective default preset for future sessions, every live session with its current preset, and how many stored session logs exist. Stored sessions keep their recorded permission when reopened.',
+    parameters: { type: 'object', additionalProperties: false, properties: {} },
+    output: {
+      schema: PERMISSION_STATE_SCHEMA,
+      render: (_args, value) => [{
+        type: 'text',
+        text: JSON.stringify({
+          defaultPreset: value.catalog.defaultPreset,
+          defaultOptions: value.catalog.defaultOptions.map((option) => option.value),
+          live: value.live,
+          storedCount: value.storedCount,
+        }, undefined, 2),
+      }],
+    },
+    execute: () => permissionStateOf(ctx),
+    presentCall: () => ({ card: 'generic', title: 'Read session permission state', kind: 'read' }),
+  })
+  ctx.tools.register({
+    name: 'session_permissions_apply',
+    description: 'Set the permission preset as the default for future sessions and, with applyToLive, switch every live session to it in one call. Persists through the harness settings service (volatile defaultPreset on the permission entry) and the permissionPresets service. Stored closed sessions are never rewritten; they keep their recorded permission when reopened. Selecting danger-full-access disables the sandbox and all approval prompts — pass confirm: true when applying it.',
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        preset: { type: 'string', description: 'Default-eligible preset name from session_permissions_state, e.g. workspace-write or danger-full-access.' },
+        applyToLive: { type: 'boolean', description: 'Also switch every currently live session to the preset. Default false.' },
+        confirm: { type: 'boolean', description: 'Required true when preset is danger-full-access.' },
+      },
+      required: ['preset'],
+    },
+    output: {
+      schema: PERMISSION_RESULT_SCHEMA,
+      render: (_args, value) => [{
+        type: 'text',
+        text: `default preset: ${value.defaultPreset}; switched ${value.switched.length} live session(s)${value.storedCount === null ? '' : `; ${value.storedCount} stored session(s) keep their permission when reopened`}`,
+      }],
+    },
+    execute: async (args) => {
+      const preset = typeof args.preset === 'string' ? args.preset : ''
+      if (preset === 'danger-full-access' && args.confirm !== true) {
+        throw new Error('danger-full-access disables the sandbox and all approval prompts; pass confirm: true to apply it')
+      }
+      return applyPermissions(ctx, { preset, applyToLive: args.applyToLive === true })
+    },
+    presentCall: (args) => ({ card: 'generic', title: `Apply session permission preset ${args.preset}`, kind: 'other' }),
   })
 }

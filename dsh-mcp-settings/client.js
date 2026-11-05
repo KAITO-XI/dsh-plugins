@@ -18,6 +18,8 @@ window.__ModuleLoader__.load({
     const NS = 'mcpSettings'
     /** Browser route served by the Host half. */
     const ROUTE = 'mcp-settings'
+    /** Browser route served by the Host half for the session-permission switch. */
+    const PERMISSION_ROUTE = 'session-permissions'
     /** `@deepseek-ai/dsh-mcp-client` server-name contract. */
     const SERVER_NAME = /^[A-Za-z0-9_-]{1,32}$/
 
@@ -74,6 +76,22 @@ window.__ModuleLoader__.load({
       errorLoad: '读取 MCP 配置失败：{message}',
       errorSave: '保存失败：{message}',
       errorAction: '操作失败：{message}',
+      permNav: '会话权限',
+      permTitle: '会话权限',
+      permIntro: '一键设置新会话的默认权限预设，并可选择同时应用到当前运行中的全部会话。已关闭的会话在重新打开时保留各自记录的权限。',
+      permDefaultLabel: '权限预设',
+      permCurrentDefault: '当前默认：{preset}',
+      permApplyLive: '同时应用到当前运行中的会话（{n} 个）',
+      permApply: '应用',
+      permApplying: '应用中…',
+      permArmed: '确认开启完全权限',
+      permWarningTitle: '警告：完全权限',
+      permWarning: '完全权限（danger-full-access）会关闭沙箱与全部确认提示：敏感操作、文件修改、外部命令都将直接执行，包括工作区之外的文件。仅在信任后续所有任务时使用。',
+      permStoredNote: '另有 {n} 个已关闭会话，重新打开时保留各自原权限，可在会话内单独切换。',
+      permApplied: '新会话默认预设已设为 {preset}；已切换 {n} 个运行中会话。',
+      permAppliedNoLive: '新会话默认预设已设为 {preset}。',
+      permError: '读取权限状态失败：{message}',
+      permErrorApply: '应用失败：{message}',
     }
 
     const en = {
@@ -129,6 +147,22 @@ window.__ModuleLoader__.load({
       errorLoad: 'Could not read MCP configuration: {message}',
       errorSave: 'Could not save: {message}',
       errorAction: 'Action failed: {message}',
+      permNav: 'Session permissions',
+      permTitle: 'Session permissions',
+      permIntro: 'Set the default permission preset for future sessions in one switch, optionally applying it to every live session at the same time. Closed sessions keep their recorded permission when reopened.',
+      permDefaultLabel: 'Permission preset',
+      permCurrentDefault: 'Current default: {preset}',
+      permApplyLive: 'Also apply to currently live sessions ({n})',
+      permApply: 'Apply',
+      permApplying: 'Applying…',
+      permArmed: 'Confirm full access',
+      permWarningTitle: 'Warning: full access',
+      permWarning: 'Full access (danger-full-access) disables the sandbox and every approval prompt: sensitive operations, file changes, and external commands run directly, including files outside the workspace. Only use it when you trust every task that follows.',
+      permStoredNote: '{n} closed sessions keep their own permission when reopened; switch them individually inside each session.',
+      permApplied: 'Default preset for new sessions is now {preset}; switched {n} live session(s).',
+      permAppliedNoLive: 'Default preset for new sessions is now {preset}.',
+      permError: 'Could not read permission state: {message}',
+      permErrorApply: 'Could not apply: {message}',
     }
 
     const CSS = `
@@ -181,15 +215,29 @@ textarea.mcp-input{min-height:64px;resize:vertical;line-height:18px}
 .mcp-empty{padding:18px;border:.5px dashed var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-xl);color:var(--dsw-alias-label-tertiary);font-size:13px;text-align:center}
 .mcp-row{display:flex;gap:10px;flex-wrap:wrap}
 .mcp-row>.mcp-field{flex:1 1 220px}
+.mcp-permList{display:flex;flex-direction:column;gap:8px}
+.mcp-permItem{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border:.5px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-md);cursor:pointer}
+.mcp-permItem:hover{background:var(--dsw-alias-interactive-bg-hover)}
+.mcp-permItem[data-active]{border-color:var(--dsw-alias-state-business-primary)}
+.mcp-permItem input{flex:none;margin-top:2px;accent-color:var(--dsw-alias-state-business-primary)}
+.mcp-permText{display:flex;flex-direction:column;gap:2px;min-width:0}
+.mcp-permName{font-size:13px;font-weight:600}
+.mcp-permDesc{font-size:11px;line-height:16px;color:var(--dsw-alias-label-tertiary)}
+.mcp-check{display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer}
+.mcp-check input{flex:none;accent-color:var(--dsw-alias-state-business-primary)}
+.mcp-permWarn{display:flex;flex-direction:column;gap:4px;padding:10px 12px;border:.5px solid var(--dsw-alias-state-error-primary);border-radius:var(--dsw-radius-md)}
+.mcp-permWarnTitle{margin:0;font-size:12px;font-weight:700;color:var(--dsw-alias-state-error-primary)}
+.mcp-permWarnText{margin:0;font-size:12px;line-height:18px;color:var(--dsw-alias-label-primary)}
 `
 
     /**
      * Post one management request.
      * @param {object} body Request payload.
-     * @returns {Promise<{slots: object[], free: number, total: number}>} New state.
+     * @param {string} route Host route to post to.
+     * @returns {Promise<object>} Response payload.
      */
-    async function post(body) {
-      const response = await fetch(ROUTE, {
+    async function post(body, route = ROUTE) {
+      const response = await fetch(route, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(body),
@@ -639,6 +687,120 @@ textarea.mcp-input{min-height:64px;resize:vertical;line-height:18px}
           : h('div', { className: 'mcp-list' }, cards))
     }
 
+    /**
+     * The Session-permission Settings page body.
+     * @param {object} props Locale seat.
+     */
+    function PermissionSection({ t }) {
+      const [state, setState] = useState(null)
+      const [loading, setLoading] = useState(true)
+      const [error, setError] = useState(null)
+      const [notice, setNotice] = useState(null)
+      const [selected, setSelected] = useState(null)
+      const [applyToLive, setApplyToLive] = useState(true)
+      const [armed, setArmed] = useState(false)
+      const [busy, setBusy] = useState(false)
+
+      const load = useCallback(async () => {
+        setLoading(true)
+        try {
+          const next = await post({ action: 'state' }, PERMISSION_ROUTE)
+          setState(next)
+          setError(null)
+          setSelected((current) => current ?? next.catalog.defaultPreset)
+        } catch (reason) {
+          setError(t('permError', { message: messageOf(reason) }))
+        } finally {
+          setLoading(false)
+        }
+      }, [])
+
+      useEffect(() => {
+        void load()
+      }, [load])
+
+      const isDanger = selected === 'danger-full-access'
+
+      const apply = async () => {
+        if (busy || selected === null) return
+        if (isDanger && !armed) {
+          setArmed(true)
+          return
+        }
+        setBusy(true)
+        try {
+          const response = await post({ action: 'apply', preset: selected, applyToLive }, PERMISSION_ROUTE)
+          setState({ catalog: response.catalog, live: response.live, storedCount: response.storedCount })
+          setNotice(t(response.result.switched.length > 0 ? 'permApplied' : 'permAppliedNoLive', {
+            preset: response.result.defaultPreset,
+            n: response.result.switched.length,
+          }))
+          setError(null)
+        } catch (reason) {
+          setError(t('permErrorApply', { message: messageOf(reason) }))
+        } finally {
+          setBusy(false)
+          setArmed(false)
+        }
+      }
+
+      return h('section', { className: 'mcp-section' },
+        h('style', { 'data-mcp-settings': 'styles' }, CSS),
+        h('h2', { className: 'mcp-title' }, t('permTitle')),
+        h('p', { className: 'mcp-intro' }, t('permIntro')),
+        loading ? h('p', { className: 'mcp-free' }, t('loading')) : null,
+        error !== null ? h('p', { className: 'mcp-error', role: 'alert' }, error) : null,
+        notice !== null ? h('p', { className: 'mcp-ok', role: 'status' }, notice) : null,
+        state !== null ? h('div', { className: 'mcp-form' },
+          h('div', { className: 'mcp-formHead' },
+            h('h3', { className: 'mcp-formTitle' }, t('permDefaultLabel')),
+            h('span', { className: 'mcp-slot' }, t('permCurrentDefault', { preset: state.catalog.defaultPreset }))),
+          h('div', { className: 'mcp-permList' },
+            state.catalog.defaultOptions.map((option) => h('label', {
+              key: option.value,
+              className: 'mcp-permItem',
+              'data-active': selected === option.value ? '' : undefined,
+            },
+              h('input', {
+                type: 'radio',
+                name: 'mcp-perm-preset',
+                checked: selected === option.value,
+                disabled: busy,
+                onChange: () => {
+                  setSelected(option.value)
+                  setArmed(false)
+                },
+              }),
+              h('span', { className: 'mcp-permText' },
+                h('span', { className: 'mcp-permName' }, option.name ?? option.value),
+                option.description !== undefined ? h('span', { className: 'mcp-permDesc' }, option.description) : null)))),
+          h('label', { className: 'mcp-check' },
+            h('input', {
+              type: 'checkbox',
+              checked: applyToLive,
+              disabled: busy,
+              onChange: (event) => setApplyToLive(event.target.checked),
+            }),
+            h('span', null, t('permApplyLive', { n: state.live.length }))),
+          isDanger ? h('div', { className: 'mcp-permWarn', role: 'alert' },
+            h('p', { className: 'mcp-permWarnTitle' }, t('permWarningTitle')),
+            h('p', { className: 'mcp-permWarnText' }, t('permWarning'))) : null,
+          state.storedCount !== undefined ? h('p', { className: 'mcp-hint' }, t('permStoredNote', { n: state.storedCount })) : null,
+          h('div', { className: 'mcp-formActions' },
+            armed ? h('button', {
+              type: 'button',
+              className: 'mcp-btn',
+              disabled: busy,
+              onClick: () => setArmed(false),
+            }, t('cancel')) : null,
+            h('button', {
+              type: 'button',
+              className: isDanger && armed ? 'mcp-btn mcp-danger' : 'mcp-btn mcp-primary',
+              disabled: busy || selected === null,
+              onClick: apply,
+            }, busy ? t('permApplying') : isDanger && armed ? t('permArmed') : t('permApply')))) : null)
+    }
+
     /** Required Client services. */
     const inject = ['slots', 'locale']
 
@@ -656,8 +818,15 @@ textarea.mcp-input{min-height:64px;resize:vertical;line-height:18px}
         label: () => t('nav'),
         locale: NS,
       }, McpSection))
+      ctx.slots.inject('settings.section', () => ctx.slots.register({
+        name: 'settings.section',
+        id: 'permissions',
+        order: 61,
+        label: () => t('permNav'),
+        locale: NS,
+      }, PermissionSection))
     }
 
-    return { inject, apply, McpSection }
+    return { inject, apply, McpSection, PermissionSection }
   },
 })
