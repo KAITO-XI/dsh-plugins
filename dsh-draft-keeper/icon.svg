@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36" role="img" aria-label="Draft keeper">
+  <defs>
+    <linearGradient id="draft-keeper-bubble" x1="7" y1="7" x2="29" y2="27" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#4A82D8"/>
+      <stop offset="1" stop-color="#2F4E96"/>
+    </linearGradient>
+  </defs>
+  <path d="M10 7h16a4 4 0 0 1 4 4v11a4 4 0 0 1-4 4h-9.4l-5.9 4.2V26H10a4 4 0 0 1-4-4V11a4 4 0 0 1 4-4Z" fill="url(#draft-keeper-bubble)"/>
+  <path d="M23.4 7h-4.8v10.4l2.4-1.9 2.4 1.9V7Z" fill="#ffffff" fill-opacity="0.95"/>
+</svg>

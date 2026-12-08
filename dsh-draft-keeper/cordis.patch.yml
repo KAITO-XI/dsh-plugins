@@ -1,0 +1,6 @@
+# Draft Keeper: one Client-only bundle.
+# The patch inserts the package's Host half (empty) and activates its Client
+# module, which registers the workspace-scoped draft mirror in the composer.
+- insert:
+    - id: draft-keeper
+      name: '@local/dsh-draft-keeper'

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Draft keeper",
+    "description": "Keeps unsent text typed on the \"New Session\" home composer per workspace: after switching to another session or another workspace, returning puts the draft back into the composer. Only plain text is kept (no attachments or images), only for sessions that have not sent their first message, and only in this browser — it survives a browser restart. Sessions that already have messages keep DSH's own per-session draft. Turning the bundle off in Plugins stops the restore; saved copies stay in browser storage until site data is cleared."
+  }
+}
