@@ -8,7 +8,7 @@
  * exposes its tools as `mcp__<serverName>__<tool>`. This plugin turns those
  * rows into a manageable inventory:
  *
- * - `GET/POST /mcp-settings` — the browser route used by the Settings page.
+ * - `POST /mcp-settings` — the browser route used by the Settings page.
  * - `mcp_server_list` / `mcp_server_save` / `mcp_server_toggle` /
  *   `mcp_server_remove` — agent tools over the same functions.
  *
@@ -616,18 +616,11 @@ async function applyPermissions(ctx, request) {
 
 /**
  * Answer one session-permission request.
- * @param {object} ctx Context with `connection`.
+ * @param {object} ctx Host context.
  * @param {import('node:http').IncomingMessage} req Request.
  * @param {import('node:http').ServerResponse} res Response.
  */
 async function handlePermission(ctx, req, res) {
-  const connection = ctx.get('connection')
-  const rejection = connection === undefined ? 503 : connection.requestRejection(req)
-  if (rejection !== undefined) {
-    res.statusCode = rejection
-    res.end()
-    return
-  }
   if (req.method !== 'POST') {
     res.statusCode = 405
     res.setHeader('allow', 'POST')
@@ -710,18 +703,11 @@ function readBoundedBody(req, limit) {
 
 /**
  * Answer one management request.
- * @param {object} ctx Context with `connection`.
+ * @param {object} ctx Host context.
  * @param {import('node:http').IncomingMessage} req Request.
  * @param {import('node:http').ServerResponse} res Response.
  */
 async function handle(ctx, req, res) {
-  const connection = ctx.get('connection')
-  const rejection = connection === undefined ? 503 : connection.requestRejection(req)
-  if (rejection !== undefined) {
-    res.statusCode = rejection
-    res.end()
-    return
-  }
   if (req.method !== 'POST') {
     res.statusCode = 405
     res.setHeader('allow', 'POST')
@@ -915,24 +901,20 @@ export function apply(ctx) {
   })
   registerPermissionSurface(ctx)
   ctx.inject(['webServer', 'connection'], (webCtx) => {
-    webCtx.effect(
-      () => webCtx.webServer.register({
+    for (const [path, handler] of [[ROUTE, handle], [PERMISSION_ROUTE, handlePermission]]) {
+      webCtx.effect(() => webCtx.webServer.register({
         kind: 'exact',
-        path: ROUTE,
-        handler: (req, res) => handle(webCtx, req, res),
-      }),
-      'mcp-settings: management route',
-    )
-  })
-  ctx.inject(['webServer', 'connection'], (webCtx) => {
-    webCtx.effect(
-      () => webCtx.webServer.register({
-        kind: 'exact',
-        path: PERMISSION_ROUTE,
-        handler: (req, res) => handlePermission(webCtx, req, res),
-      }),
-      'mcp-settings: session-permission route',
-    )
+        path,
+        auth: 'required',
+        handler: (req, res, peer) => {
+          if (peer?.principal.kind !== 'owner') {
+            sendJson(res, 403, { ok: false, error: 'owner access is required' })
+            return
+          }
+          return handler(webCtx, req, res)
+        },
+      }), `mcp-settings: ${path}`)
+    }
   })
 }
 
