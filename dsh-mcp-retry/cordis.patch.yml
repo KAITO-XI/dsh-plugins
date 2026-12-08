@@ -1,0 +1,12 @@
+# MCP Retry bundle.
+#
+# One Host-only row. It wraps every MCP tool call in the profile, whichever
+# plugin mounted the server: when a call fails because the server's session
+# expired ("Session not found"), the server is reconnected once and the model is
+# told to call the tool again. Nothing is retried inside the failed step.
+#
+# Config fields and defaults: see `DEFAULT_CONFIG` in index.js.
+- insert:
+    - id: mcp-retry
+      name: '@local/dsh-mcp-retry'
+      config: {}

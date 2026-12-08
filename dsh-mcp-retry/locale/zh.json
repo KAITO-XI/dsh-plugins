@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "MCP 会话重连",
+    "description": "MCP 通道报告会话失效（Session not found）时自动重连该服务器并重新注册工具，再提示模型重新调用；对 profile 内所有 MCP 工具调用生效。"
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "MCP session reconnect",
+    "description": "Reconnects an MCP server by itself when its session expires (\"Session not found\"), registers its tools again, and tells the model to call the tool again. Watches every MCP tool call in the profile."
+  }
+}
