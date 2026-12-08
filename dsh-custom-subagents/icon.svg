@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36" role="img" aria-label="Custom subagent types">
+  <defs>
+    <linearGradient id="custom-subagents-node" x1="5" y1="25" x2="31" y2="32" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#4A82D8"/>
+      <stop offset="1" stop-color="#2F4E96"/>
+    </linearGradient>
+  </defs>
+  <path d="M18 13v8M18 21H10v4M18 21h8v4" fill="none" stroke="#247bbf" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="13" y="4" width="10" height="9" rx="2.4" fill="#247bbf" fill-opacity="0.14" stroke="#247bbf" stroke-width="2.2"/>
+  <rect x="5" y="25" width="10" height="7" rx="2.2" fill="url(#custom-subagents-node)" fill-opacity="0.18" stroke="#2F4E96" stroke-width="2.2"/>
+  <rect x="21" y="25" width="10" height="7" rx="2.2" fill="url(#custom-subagents-node)" fill-opacity="0.18" stroke="#247bbf" stroke-width="2.2"/>
+  <path d="M28.8 4.6v6M25.8 7.6h6" stroke="#2F4E96" stroke-width="2.2" stroke-linecap="round"/>
+</svg>

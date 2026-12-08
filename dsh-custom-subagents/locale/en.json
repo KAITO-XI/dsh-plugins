@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Custom subagents",
+    "description": "Defines each kind of subagent as its own delegation tool: a description you write (it decides when the model delegates), plus a default model, agent preset and depth cap per kind; the shipped subagent / subagent_fork tools also get a default model per Agent preset. Add, edit or remove kinds on Settings → Custom subagents; saving reloads the plugin at once. The custom_subagent_list, custom_subagent_save and custom_subagent_builtin_save tools read and write the same configuration. Children run on the built-in subagent service, so completion notices, capacity, naming and resume match the stock subagent tool. Disabling the plugin removes these tools from every session; children already running are unaffected."
+  }
+}

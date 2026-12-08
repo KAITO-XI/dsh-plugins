@@ -1,0 +1,41 @@
+# Custom subagents bundle.
+#
+# One Host-only row. Each entry under `definitions` becomes one model-facing
+# delegation tool: its `description` is the text the parent model reads to
+# decide when to delegate to that kind of subagent, and `model` is the default
+# LLM route every child of that kind starts on. Children run on the shipped
+# `ctx.subagents` service, so completion notices, capacity, depth caps, naming
+# and cold resume behave exactly like the stock `subagent` tool.
+#
+# Definition fields (all optional unless marked):
+#   toolName     (required) Model-facing tool name: lower-case letters, digits
+#                            and underscores, starting with a letter. Must not
+#                            collide with the stock delegation tools.
+#   description  (required)  When to use this subagent and what it returns.
+#   model                   Default child route: { provider, model } (both
+#                            required), plus optional reasoningEffort and
+#                            maxTokens. Omit to inherit the parent's route.
+#   agentPreset             Preset id the child composes (spawn provider only).
+#   maxDepth                Positive integer depth cap, or
+#                            'provider-managed'. Omit to read the Host
+#                            "Subagent" setting (default 1).
+#
+# Config fields and defaults: see `DEFAULT_CONFIG` in index.js. To change this
+# row without editing the bundle, override it by id in the profile patch
+# (Plugins page config editor); a config change reloads the row in place.
+- insert:
+    - id: custom-subagents
+      name: '@local/dsh-custom-subagents'
+      config:
+        provider: spawn
+        definitions:
+          - toolName: code_reviewer
+            description: >-
+              Delegate a focused code review to a reviewer subagent. Give it a diff, a
+              pull request, or a set of files and it reports bugs, regressions and
+              style violations with file:line references. Use it for reviewing changes;
+              it does not implement fixes.
+            model:
+              provider: magpie
+              model: zhipu/glm-5.4
+              reasoningEffort: high

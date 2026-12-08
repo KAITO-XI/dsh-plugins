@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "自定义 subagent",
+    "description": "把每一类 subagent 定义成一个独立的委派工具：描述由你撰写（决定模型何时派它），默认模型、Agent 预设和深度上限按类型分别配置；DSH 自带的 subagent / subagent_fork 也能按 Agent 预设指定默认模型。在「设置 → 自定义 subagent」页增删改，保存后插件立即重载；也可用 custom_subagent_list / custom_subagent_save / custom_subagent_builtin_save 三个工具读写。子代理走 DSH 自带的 subagent 服务，完成通知、并发上限、命名与冷恢复与内置 subagent 工具一致。停用插件后这些工具从所有会话消失，已启动的子代理不受影响。"
+  }
+}
